@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { doc, getDoc, updateDoc, setDoc, arrayUnion } from 'firebase/firestore';
-import { Star, Loader2, CheckCircle2, X } from 'lucide-react';
+import { doc, getDoc, updateDoc, setDoc, arrayUnion, collection, serverTimestamp } from 'firebase/firestore';
+import { Star, Loader2, CheckCircle2, X, AlertTriangle } from 'lucide-react';
 import { db, USERS_COLLECTION } from '../firebase';
+import { COMPLAINT_TYPES } from './ComplaintsReport';
 
 export const ratingKey = (c) => `${c?.tripId || 'general'}_${c?.completedCycleId || ''}`;
 const LABELS = ['', 'سيئة', 'مش كويسة', 'عادية', 'كويسة', 'ممتازة'];
@@ -15,8 +16,37 @@ export default function RatingScreen({ chat, user, userData, isDriver, onDone, t
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [showComplaint, setShowComplaint] = useState(false);
+  const [complaintBusy, setComplaintBusy] = useState(false);
+  const [complaintSent, setComplaintSent] = useState('');
   const name = (chat?.otherPersonName || '').split(' ')[0] || (isDriver ? 'الراكب' : 'السواق');
   const tagList = isDriver ? TAGS_RIDER : TAGS_DRIVER;
+
+  // شكوى سريعة: زرار واحد بعد التقييم و3 اختيارات بس (تأخير / سلوك / نظافة)
+  const sendComplaint = async (type) => {
+    if (complaintBusy || complaintSent || !chat?.otherPersonId || chat.otherPersonId === 'system') return;
+    setComplaintBusy(true);
+    try {
+      await setDoc(doc(db, 'tareqna_complaints', `${chat?.tripId || 'general'}_${user.uid}`), {
+        type,
+        tripId: chat?.tripId || '',
+        tripRoute: chat?.tripInfo || '',
+        fromUid: user.uid,
+        fromName: userData?.name || 'مستخدم طريقنا',
+        againstUid: chat.otherPersonId,
+        againstName: chat?.otherPersonName || '',
+        isDriver: !!isDriver,
+        stars: stars || 0,
+        createdAt: serverTimestamp(),
+      });
+      setComplaintSent(type);
+      triggerToast && triggerToast('اتسجلت الشكوى، هنراجعها');
+    } catch (e) {
+      triggerToast && triggerToast('مقدرناش نسجل الشكوى (لو سجلتها للرحلة دي قبل كده مش بتتسجل تاني)');
+    } finally {
+      setComplaintBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (!stars || busy || !chat?.otherPersonId || chat.otherPersonId === 'system') return;
@@ -77,6 +107,26 @@ export default function RatingScreen({ chat, user, userData, isDriver, onDone, t
             ))}
           </div>
           <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder="اكتب رأيك (اختياري)" className="w-full mt-5 p-4 rounded-2xl bg-white border border-slate-200 text-sm font-bold outline-none focus:border-emerald-600 resize-none" />
+
+          {stars > 0 && (
+            <div className="mt-4">
+              {complaintSent ? (
+                <div className="rounded-2xl bg-emerald-50 text-emerald-800 text-xs font-black p-3.5 text-center">اتسجلت شكوى «{COMPLAINT_TYPES.find(t => t.id === complaintSent)?.label}». شكراً، هنراجعها.</div>
+              ) : !showComplaint ? (
+                <button onClick={() => setShowComplaint(true)} className="w-full h-11 rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 font-black text-xs flex items-center justify-center gap-1.5"><AlertTriangle size={14} /> في حاجة وحشة حصلت؟ ابعت شكوى سريعة</button>
+              ) : (
+                <div className="rounded-2xl border border-rose-200 bg-white p-3">
+                  <p className="text-xs font-black text-slate-700 mb-2">إيه اللي حصل؟</p>
+                  <div className="flex flex-wrap gap-2">
+                    {COMPLAINT_TYPES.map(t => (
+                      <button key={t.id} disabled={complaintBusy} onClick={() => sendComplaint(t.id)} className="px-4 h-10 rounded-full text-xs font-black border border-rose-200 bg-rose-50 text-rose-700 active:scale-95 transition-transform disabled:opacity-40 flex items-center gap-1.5"><t.icon size={13} /> {t.label}</button>
+                    ))}
+                  </div>
+                  <button onClick={() => setShowComplaint(false)} className="w-full mt-2 text-[11px] font-black text-slate-500 py-1">إلغاء</button>
+                </div>
+              )}
+            </div>
+          )}
         </>)}
       </div>
       {!sent && (
