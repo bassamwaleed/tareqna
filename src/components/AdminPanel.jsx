@@ -15,6 +15,7 @@ import { SUPPORTED_AREAS, NODE_TYPES } from '../utils/gisConstants';
 import { linkDocId, distanceBetween } from '../utils/gis';
 import GisMapTab from './GisMapTab';
 import TfcAdmin from './TfcAdmin';
+import ComplaintsReport from './ComplaintsReport';
 
 // re-export: StationModal وغيره لسه بيستوردوا NODE_TYPES من هنا
 export { NODE_TYPES };
@@ -720,6 +721,13 @@ const AdminPanel = ({ isDarkMode, onClose, triggerToast, appSettings, user, open
           </button>
 
           <button 
+            onClick={() => setActiveTab('complaints')} 
+            className={`flex-1 min-w-[110px] py-2.5 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${activeTab === 'complaints' ? 'bg-rose-600 text-white shadow-md' : textSecondary}`}
+          >
+            <MessageSquareOff size={15}/> الشكاوى
+          </button>
+
+          <button 
             onClick={() => setActiveTab('settings')} 
             className={`flex-1 min-w-[95px] py-2.5 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${activeTab === 'settings' ? 'bg-indigo-600 text-white shadow-md' : textSecondary}`}
           >
@@ -1186,6 +1194,10 @@ const AdminPanel = ({ isDarkMode, onClose, triggerToast, appSettings, user, open
                 })
               )}
             </div>
+          )}
+
+          {activeTab === 'complaints' && (
+            <ComplaintsReport isDarkMode={isDarkMode} />
           )}
 
           {activeTab === 'settings' && (
